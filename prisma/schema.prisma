@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String               @id @default(cuid())
+  name          String?
+  email         String?              @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  preferences   UserPreference?
+  properties    Property[]
+  analyses      PropertyAnalysis[]
+  comparisons   PropertyComparison[]
+  reports       SavedReport[]
+  apiUsageLogs  ApiUsageLog[]
+  auditLogs      AuditLog[]
+  settings       UserSetting?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model UserPreference {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  budgetMax             Int?
+  downPayment           Int?
+  loanYears             Int      @default(35)
+  interestRate          Float    @default(0.7)
+  monthlyPaymentMax     Int?
+  workLocation          String?
+  maxCommuteMinutes     Int?
+  familySize            Int?
+  nearestPreferredStation String?
+  maxTransfers          Int?
+  lifestyleJson         String?
+  toleranceJson         String?
+  importanceWeightsJson String?
+  riskTolerance         String   @default("medium")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSetting {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  llmModel  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Property {
+  id                    String                   @id @default(cuid())
+  userId                String
+  title                 String
+  sourceUrl             String
+  sourceName            String
+  price                 Int?
+  address               String?
+  latitude              Float?
+  longitude             Float?
+  nearestStation        String?
+  walkMinutes           Int?
+  layout                String?
+  propertyType          String?
+  buildingAge           Int?
+  landArea              Float?
+  buildingArea          Float?
+  exclusiveArea         Float?
+  floor                 Int?
+  totalFloors           Int?
+  structure             String?
+  managementFee         Int?
+  repairReserveFee      Int?
+  parking               String?
+  rights                String?
+  cityPlanning          String?
+  zoning                String?
+  buildingCoverageRatio Float?
+  floorAreaRatio        Float?
+  handoverDate          String?
+  transactionType       String?
+  agencyName            String?
+  imagesJson            String?
+  rawText               String?
+  extractionConfidence  Float?
+  missingFieldsJson     String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+  user                  User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  extractions           PropertyExtraction[]
+  publicData            PropertyPublicData[]
+  analyses              PropertyAnalysis[]
+  comparisonItems       PropertyComparisonItem[]
+
+  @@index([userId, createdAt])
+}
+
+model PropertyExtraction {
+  id             String   @id @default(cuid())
+  propertyId     String?
+  userId         String
+  sourceUrl      String?
+  sourceName     String?
+  method         String
+  rawText        String?
+  extractedJson  String
+  confidence     Float?
+  missingJson    String?
+  createdAt      DateTime @default(now())
+  property       Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+}
+
+model PropertyPublicData {
+  id           String   @id @default(cuid())
+  propertyId   String
+  provider     String   @default("mlit")
+  status       String
+  dataJson     String?
+  errorMessage String?
+  fetchedAt    DateTime @default(now())
+  property     Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model PropertyAnalysis {
+  id                 String   @id @default(cuid())
+  propertyId         String
+  userId             String
+  aiResultJson       String
+  publicDataUsedJson String?
+  model              String
+  confidence         Float?
+  createdAt          DateTime @default(now())
+  property           Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PropertyComparison {
+  id          String                   @id @default(cuid())
+  userId      String
+  title       String
+  weightsJson String
+  resultJson  String
+  createdAt   DateTime                 @default(now())
+  user        User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       PropertyComparisonItem[]
+  reports     SavedReport[]
+}
+
+model PropertyComparisonItem {
+  id                  String             @id @default(cuid())
+  comparisonId        String
+  propertyId          String
+  rank                Int
+  totalScore          Float
+  scoreBreakdownJson  String
+  comparison          PropertyComparison @relation(fields: [comparisonId], references: [id], onDelete: Cascade)
+  property            Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([comparisonId, propertyId])
+}
+
+model SavedReport {
+  id           String              @id @default(cuid())
+  userId       String
+  comparisonId String?
+  type         String
+  title        String
+  markdown     String
+  createdAt    DateTime            @default(now())
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comparison   PropertyComparison? @relation(fields: [comparisonId], references: [id], onDelete: SetNull)
+}
+
+model ApiUsageLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  provider  String
+  endpoint  String
+  status    String
+  latencyMs Int?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
